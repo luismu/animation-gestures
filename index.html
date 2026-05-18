@@ -1,0 +1,1052 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Drone Light Show Simulator</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', system-ui, sans-serif;
+            background: #0a0a0f;
+            color: #fff;
+            overflow: hidden;
+            height: 100vh;
+            width: 100vw;
+        }
+
+        /* === SCREENS === */
+        .screen {
+            position: fixed;
+            inset: 0;
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 100;
+            transition: opacity 0.5s;
+        }
+
+        .screen.active {
+            display: flex;
+        }
+
+        /* === SETUP SCREEN === */
+        #screen-setup {
+            background: radial-gradient(ellipse at center, #12121e 0%, #0a0a0f 100%);
+        }
+
+        .setup-box {
+            background: rgba(255, 255, 255, 0.04);
+            backdrop-filter: blur(20px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 24px;
+            padding: 48px 40px;
+            width: 520px;
+            max-width: 90vw;
+            box-shadow: 0 25px 60px rgba(0, 0, 0, 0.8);
+        }
+
+        .setup-box h1 {
+            font-size: 1.8rem;
+            font-weight: 600;
+            text-align: center;
+            margin-bottom: 4px;
+            background: linear-gradient(135deg, #f093fb 0%, #f5576c 50%, #4facfe 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .setup-box .subtitle {
+            text-align: center;
+            color: #888;
+            font-size: 0.85rem;
+            margin-bottom: 28px;
+        }
+
+        .form-group {
+            margin-bottom: 16px;
+        }
+
+        .form-group label {
+            display: block;
+            font-size: 0.8rem;
+            color: #aaa;
+            margin-bottom: 6px;
+            font-weight: 500;
+        }
+
+        .form-group input {
+            width: 100%;
+            padding: 12px 16px;
+            background: rgba(255, 255, 255, 0.06);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 12px;
+            color: #fff;
+            font-size: 0.95rem;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+
+        .form-group input:focus {
+            border-color: #4facfe;
+        }
+
+        .form-group input::placeholder {
+            color: #555;
+        }
+
+        .form-group input.error {
+            border-color: #f5576c;
+        }
+
+        .objects-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+
+        .btn {
+            width: 100%;
+            padding: 14px;
+            border: none;
+            border-radius: 12px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: transform 0.15s, opacity 0.2s;
+        }
+
+        .btn:active {
+            transform: scale(0.97);
+        }
+
+        .btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+            color: #fff;
+        }
+
+        .btn-primary:hover:not(:disabled) {
+            opacity: 0.9;
+        }
+
+        /* === LOADING SCREEN === */
+        #screen-loading {
+            background: radial-gradient(ellipse at center, #12121e 0%, #0a0a0f 100%);
+        }
+
+        .loading-box {
+            text-align: center;
+        }
+
+        .loading-box h2 {
+            font-size: 1.4rem;
+            font-weight: 500;
+            margin-bottom: 8px;
+        }
+
+        .loading-box .status-text {
+            color: #888;
+            font-size: 0.9rem;
+            margin-bottom: 24px;
+            min-height: 1.4em;
+        }
+
+        .progress-bar {
+            width: 320px;
+            max-width: 80vw;
+            height: 4px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 4px;
+            overflow: hidden;
+            margin: 0 auto 12px;
+        }
+
+        .progress-bar-fill {
+            height: 100%;
+            width: 0%;
+            background: linear-gradient(90deg, #f093fb, #f5576c, #4facfe);
+            border-radius: 4px;
+            transition: width 0.3s;
+        }
+
+        .spinner {
+            width: 40px;
+            height: 40px;
+            border: 3px solid rgba(255, 255, 255, 0.1);
+            border-top-color: #4facfe;
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+            margin: 0 auto 20px;
+        }
+
+        @keyframes spin {
+            to {
+                transform: rotate(360deg);
+            }
+        }
+
+        /* === 3D VIEW OVERLAY === */
+        #screen-view {
+            display: none;
+            z-index: 10;
+            pointer-events: none;
+        }
+
+        #screen-view.active {
+            display: block;
+        }
+
+        .view-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            padding: 20px 24px;
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            pointer-events: none;
+            z-index: 20;
+        }
+
+        .view-overlay .objects-list {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .view-overlay .object-tag {
+            background: rgba(255, 255, 255, 0.08);
+            backdrop-filter: blur(8px);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            padding: 6px 14px;
+            border-radius: 20px;
+            font-size: 0.8rem;
+            font-weight: 500;
+            pointer-events: auto;
+        }
+
+        .view-overlay .object-tag .dot {
+            display: inline-block;
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            margin-right: 6px;
+            vertical-align: middle;
+        }
+
+        .btn-back {
+            pointer-events: auto;
+            background: rgba(255, 255, 255, 0.08);
+            backdrop-filter: blur(8px);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            color: #fff;
+            padding: 8px 18px;
+            border-radius: 20px;
+            font-size: 0.8rem;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+
+        .btn-back:hover {
+            background: rgba(255, 255, 255, 0.15);
+        }
+
+        .view-hint {
+            position: fixed;
+            bottom: 24px;
+            left: 50%;
+            transform: translateX(-50%);
+            color: rgba(255, 255, 255, 0.3);
+            font-size: 0.75rem;
+            pointer-events: none;
+            z-index: 20;
+            text-align: center;
+        }
+
+        video#webcam {
+            position: fixed;
+            bottom: 12px;
+            right: 12px;
+            width: 140px;
+            height: 105px;
+            border-radius: 12px;
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            transform: scaleX(-1);
+            object-fit: cover;
+            z-index: 25;
+            opacity: 0.6;
+            transition: opacity 0.3s;
+            pointer-events: none;
+        }
+
+        video#webcam:hover {
+            opacity: 1;
+        }
+
+        .gesture-hint {
+            position: fixed;
+            bottom: 130px;
+            left: 50%;
+            transform: translateX(-50%);
+            color: rgba(255, 255, 255, 0.2);
+            font-size: 0.65rem;
+            pointer-events: none;
+            z-index: 20;
+            text-align: center;
+            line-height: 1.6;
+        }
+
+        /* === MODE TOGGLE === */
+        .mode-toggle {
+            display: flex;
+            background: rgba(255, 255, 255, 0.06);
+            border-radius: 12px;
+            padding: 4px;
+            margin-bottom: 20px;
+            gap: 4px;
+        }
+
+        .mode-toggle button {
+            flex: 1;
+            padding: 10px 16px;
+            border: none;
+            border-radius: 10px;
+            background: transparent;
+            color: #888;
+            font-size: 0.85rem;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .mode-toggle button.active {
+            background: rgba(79, 172, 254, 0.2);
+            color: #fff;
+        }
+
+        .mode-toggle button:hover:not(.active) {
+            color: #ccc;
+        }
+
+        /* === PRESETS === */
+        .presets-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+            margin-bottom: 16px;
+        }
+
+        .preset-card {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 10px 14px;
+            background: rgba(255, 255, 255, 0.04);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 12px;
+            cursor: pointer;
+            transition: all 0.2s;
+            user-select: none;
+        }
+
+        .preset-card:hover {
+            background: rgba(255, 255, 255, 0.08);
+        }
+
+        .preset-card.selected {
+            background: rgba(79, 172, 254, 0.12);
+            border-color: rgba(79, 172, 254, 0.3);
+        }
+
+        .preset-card .icon {
+            font-size: 1.5rem;
+            width: 36px;
+            text-align: center;
+        }
+
+        .preset-card .info {
+            flex: 1;
+        }
+
+        .preset-card .info .name {
+            font-size: 0.85rem;
+            font-weight: 500;
+        }
+
+        .preset-card .info .desc {
+            font-size: 0.7rem;
+            color: #666;
+        }
+
+        .preset-card .check {
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            border: 2px solid rgba(255, 255, 255, 0.15);
+            display: grid;
+            place-items: center;
+            font-size: 0.7rem;
+            transition: all 0.2s;
+        }
+
+        .preset-card.selected .check {
+            background: #4facfe;
+            border-color: #4facfe;
+        }
+
+        /* === ERROR === */
+        .error-msg {
+            color: #f5576c;
+            font-size: 0.8rem;
+            margin-top: 8px;
+            display: none;
+        }
+
+        .error-msg.visible {
+            display: block;
+        }
+
+        /* === RESPONSIVE === */
+        @media (max-width: 600px) {
+            .setup-box {
+                padding: 32px 24px;
+            }
+
+            .objects-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .view-overlay {
+                flex-direction: column;
+                gap: 12px;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+    <!-- ============= SCREEN 1: SETUP ============= -->
+    <div id="screen-setup" class="screen active">
+        <div class="setup-box">
+            <h1>🚁 Drone Light Show Simulator</h1>
+            <p class="subtitle" id="setup-subtitle">WITH GESTURES 🖐</p>
+
+            <div class="mode-toggle" id="mode-toggle">
+                <button class="active" data-mode="default">📦 Presets</button>
+                <button data-mode="ai">🤖 AI Generated</button>
+            </div>
+
+            <!-- DEFAULT MODE -->
+            <div id="mode-default">
+                <label style="font-size:0.8rem;color:#aaa;margin-bottom:8px;display:block;">Select presets (up to
+                    4):</label>
+                <div class="presets-grid" id="presets-grid">
+                    <div class="preset-card selected" data-preset="0">
+                        <span class="icon">🪐</span>
+                        <div class="info">
+                            <div class="name">Saturn</div>
+                            <div class="desc">Ringed planet</div>
+                        </div>
+                        <div class="check">✓</div>
+                    </div>
+                    <div class="preset-card selected" data-preset="1">
+                        <span class="icon">❤️</span>
+                        <div class="info">
+                            <div class="name">Heart</div>
+                            <div class="desc">Classic heart</div>
+                        </div>
+                        <div class="check">✓</div>
+                    </div>
+                    <div class="preset-card selected" data-preset="2">
+                        <span class="icon">🌸</span>
+                        <div class="info">
+                            <div class="name">Flower</div>
+                            <div class="desc">Rose Curve</div>
+                        </div>
+                        <div class="check">✓</div>
+                    </div>
+                    <div class="preset-card selected" data-preset="3">
+                        <span class="icon">🦇</span>
+                        <div class="info">
+                            <div class="name">Batman</div>
+                            <div class="desc">Bat symbol</div>
+                        </div>
+                        <div class="check">✓</div>
+                    </div>
+                    <div class="preset-card" data-preset="4">
+                        <span class="icon">🚀</span>
+                        <div class="info">
+                            <div class="name">Rocket</div>
+                            <div class="desc">Spacecraft</div>
+                        </div>
+                        <div class="check">✓</div>
+                    </div>
+                    <div class="preset-card" data-preset="5">
+                        <span class="icon">🥨</span>
+                        <div class="info">
+                            <div class="name">Torus Knot</div>
+                            <div class="desc">3D Math Loop</div>
+                        </div>
+                        <div class="check">✓</div>
+                    </div>
+                    <div class="preset-card" data-preset="6">
+                        <span class="icon">🦋</span>
+                        <div class="info">
+                            <div class="name">Butterfly</div>
+                            <div class="desc">Parametric curve</div>
+                        </div>
+                        <div class="check">✓</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- AI MODE -->
+            <div id="mode-ai" style="display:none;">
+                <div class="form-group">
+                    <label>OpenAI API Key</label>
+                    <input type="password" id="api-key" placeholder="sk-..." autocomplete="off">
+                </div>
+                <label style="font-size:0.8rem;color:#aaa;margin-bottom:10px;display:block;">Objects to display:</label>
+                <div class="objects-grid">
+                    <div class="form-group">
+                        <input type="text" id="obj-0" placeholder="e.g. star" class="obj-input">
+                    </div>
+                    <div class="form-group">
+                        <input type="text" id="obj-1" placeholder="e.g. tree" class="obj-input">
+                    </div>
+                    <div class="form-group">
+                        <input type="text" id="obj-2" placeholder="e.g. heart" class="obj-input">
+                    </div>
+                    <div class="form-group">
+                        <input type="text" id="obj-3" placeholder="e.g. snowflake" class="obj-input">
+                    </div>
+                </div>
+            </div>
+
+            <button class="btn btn-primary" id="btn-generate">✨ Generate Light Show</button>
+            <div class="error-msg" id="setup-error"></div>
+        </div>
+    </div>
+
+    <!-- ============= SCREEN 2: LOADING ============= -->
+    <div id="screen-loading" class="screen">
+        <div class="loading-box">
+            <div class="spinner"></div>
+            <h2>Connecting to AI agent...</h2>
+            <div class="status-text" id="loading-status">Initializing</div>
+            <div class="progress-bar">
+                <div class="progress-bar-fill" id="progress-fill"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ============= SCREEN 3: 3D VIEW ============= -->
+    <div id="screen-view" class="screen">
+        <div class="view-overlay">
+            <div class="objects-list" id="objects-list"></div>
+            <button class="btn-back" id="btn-back">← New Show</button>
+        </div>
+        <video id="webcam" autoplay playsinline></video>
+        <div class="view-hint">🖱 Drag to rotate · Scroll to zoom</div>
+        <div class="gesture-hint">🖐 <b>Hand:</b> Rotation & Color · 🤏 <b>Pinch:</b> Expand/Contract · <b>1-4
+                fingers:</b> Change Shape</div>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js"></script>
+    <script>
+        const STATE = {
+            shapePositions: [],
+            currentShapeIdx: 0,
+            transitionProgress: 1.0,
+            flying: false,
+        };
+
+        const PARTICLE_COUNT = 15000;
+        let scene, camera, renderer, particlesMesh, material;
+        let animFrameId = null;
+
+        function showScreen(id) {
+            document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+            document.getElementById(id).classList.add('active');
+        }
+
+        function getShapeData(shapeIdx) {
+            const posArr = new Float32Array(PARTICLE_COUNT * 3);
+            const shapes = [
+                () => { // 0: Saturn
+                    const i = Math.random() * PARTICLE_COUNT;
+                    if (i < PARTICLE_COUNT * 0.4) {
+                        return new THREE.Vector3().setFromSphericalCoords(1.2, Math.random() * Math.PI, Math.random() * Math.PI * 2);
+                    } else {
+                        const r = 1.8 + Math.random() * 0.8;
+                        const a = Math.random() * Math.PI * 2;
+                        return new THREE.Vector3(Math.cos(a) * r, (Math.random() - 0.5) * 0.1, Math.sin(a) * r);
+                    }
+                },
+                () => { // 1: Heart
+                    const t = Math.random() * Math.PI * 2;
+                    const x = 16 * Math.pow(Math.sin(t), 3);
+                    const y = 13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t);
+                    return new THREE.Vector3(x * 0.1, y * 0.1, (Math.random() - 0.5) * 0.5);
+                },
+                () => { // 2: Flower
+                    const t = Math.random() * Math.PI * 2;
+                    const k = 5;
+                    const r = Math.cos(k * t) * 2;
+                    return new THREE.Vector3(Math.cos(t) * r, Math.sin(t) * r, (Math.random() - 0.5) * 0.5);
+                },
+                () => { // 3: Batman
+                    while (true) {
+                        let x = (Math.random() * 14) - 7;
+                        let y = (Math.random() * 6) - 3;
+                        const ax = Math.abs(x);
+                        let top, bottom;
+
+                        if (ax < 0.5) top = 2.25;
+                        else if (ax < 0.75) top = 3 * ax + 0.75;
+                        else if (ax < 1) top = 9 - 8 * ax;
+                        else if (ax < 3) top = 1.5 - 0.5 * ax - (6 * Math.sqrt(10) / 14) * (Math.sqrt(Math.max(0, 3 - x * x + 2 * ax)) - 2);
+                        else top = 3 * Math.sqrt(Math.max(0, 1 - (x * x) / 49));
+
+                        if (ax < 4) {
+                            const inner = Math.abs(ax - 2) - 1;
+                            const underSqrt = 1 - inner * inner;
+                            const root = underSqrt >= 0 ? Math.sqrt(underSqrt) : 0;
+                            bottom = ax / 2 - ((3 * Math.sqrt(33) - 7) / 112) * x * x - 3 + root;
+                        } else {
+                            bottom = -3 * Math.sqrt(Math.max(0, 1 - (x * x) / 49));
+                        }
+
+                        if (y >= bottom && y <= top) {
+                            const z = (Math.random() - 0.5) * 0.25;
+                            return new THREE.Vector3(x * 0.3, y * 0.3, z);
+                        }
+                    }
+                },
+                () => { // 4: Rocket
+                    const rand = Math.random();
+                    if (rand < 0.5) {
+                        const a = Math.random() * Math.PI * 2;
+                        const r = Math.sqrt(Math.random()) * 0.4;
+                        const y = (Math.random() * 2) - 1;
+                        return new THREE.Vector3(Math.cos(a) * r, y, Math.sin(a) * r);
+                    } else if (rand < 0.75) {
+                        const y = (Math.random() * 0.8);
+                        const maxR = 0.4 * (1 - (y / 0.8));
+                        const a = Math.random() * Math.PI * 2;
+                        const r = Math.sqrt(Math.random()) * maxR;
+                        return new THREE.Vector3(Math.cos(a) * r, 1 + y, Math.sin(a) * r);
+                    } else {
+                        const finIdx = Math.floor(Math.random() * 3);
+                        const a = (finIdx * Math.PI * 2) / 3;
+                        const y = -1 + Math.random() * 0.8;
+                        const outward = Math.random() * (0.6 * (y + 1) / 0.8);
+                        const r = 0.4 + outward;
+                        const thickness = (Math.random() - 0.5) * 0.05;
+                        const x = Math.cos(a) * r - Math.sin(a) * thickness;
+                        const z = Math.sin(a) * r + Math.cos(a) * thickness;
+                        return new THREE.Vector3(x, y, z);
+                    }
+                },
+                () => { // 5: Torus Knot
+                    const t = Math.random() * Math.PI * 2;
+                    const p = 3, q = 4;
+                    const r = Math.cos(q * t) + 2;
+                    const x = r * Math.cos(p * t);
+                    const y = r * Math.sin(p * t);
+                    const z = -Math.sin(q * t);
+
+                    const tubeA = Math.random() * Math.PI * 2;
+                    const tubeR = Math.sqrt(Math.random()) * 0.2;
+                    const nx = Math.cos(tubeA) * tubeR;
+                    const ny = Math.sin(tubeA) * tubeR;
+                    const nz = (Math.random() - 0.5) * tubeR;
+
+                    return new THREE.Vector3((x + nx) * 0.5, (y + ny) * 0.5, (z + nz) * 0.5);
+                },
+                () => { // 6: Butterfly
+                    const t = Math.random() * Math.PI * 24;
+                    const e = Math.exp(Math.cos(t));
+                    const term = e - 2 * Math.cos(4 * t) - Math.pow(Math.sin(t / 12), 5);
+                    const x = Math.sin(t) * term;
+                    const y = Math.cos(t) * term;
+                    const z = (Math.random() - 0.5) * 0.4;
+                    return new THREE.Vector3(x * 0.4, y * 0.4, z);
+                }
+            ];
+
+            const formula = shapes[shapeIdx] || shapes[0];
+            for (let i = 0; i < PARTICLE_COUNT; i++) {
+                const p = formula();
+                posArr[i * 3] = p.x;
+                posArr[i * 3 + 1] = p.y;
+                posArr[i * 3 + 2] = p.z;
+            }
+            return posArr;
+        }
+
+        const DEFAULT_SHAPES = [
+            { name: 'Saturn', color: '#ffdd44' },
+            { name: 'Heart', color: '#ff3366' },
+            { name: 'Flower', color: '#33ffaa' },
+            { name: 'Batman', color: '#7744ff' },
+            { name: 'Rocket', color: '#ff4444' },
+            { name: 'Torus Knot', color: '#44ffaa' },
+            { name: 'Butterfly', color: '#ff66aa' }
+        ];
+
+        function buildScene(selectedIndices) {
+            STATE.shapePositions = [];
+            selectedIndices.forEach((presetIdx) => {
+                STATE.shapePositions.push(getShapeData(presetIdx));
+            });
+            STATE.currentShapeIdx = 0;
+            STATE.transitionProgress = 1.0;
+        }
+
+        function initThree() {
+            const container = document.getElementById('screen-view');
+            scene = new THREE.Scene();
+            camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+            camera.position.z = 5;
+
+            renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            container.appendChild(renderer.domElement);
+
+            const geometry = new THREE.BufferGeometry();
+            const pos = new Float32Array(PARTICLE_COUNT * 3);
+            const target = new Float32Array(PARTICLE_COUNT * 3);
+
+            geometry.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+            geometry.setAttribute('targetPos', new THREE.BufferAttribute(target, 3));
+
+            material = new THREE.ShaderMaterial({
+                uniforms: {
+                    uTime: { value: 0 },
+                    uProgress: { value: 1.0 },
+                    uColor: { value: new THREE.Color(0x00ffcc) },
+                    uExpansion: { value: 1.0 }
+                },
+                vertexShader: `
+                    attribute vec3 targetPos;
+                    uniform float uProgress;
+                    uniform float uTime;
+                    uniform float uExpansion;
+                    varying vec3 vColor;
+                    void main() {
+                        vec3 pos = mix(position, targetPos, uProgress);
+                        pos *= uExpansion;
+                        pos.x += sin(uTime + pos.z) * 0.1;
+                        pos.y += cos(uTime + pos.x) * 0.1;
+                        vec4 mvPosition = modelViewMatrix * vec4(pos, 1.0);
+                        gl_PointSize = (10.0 / -mvPosition.z);
+                        gl_Position = projectionMatrix * mvPosition;
+                        vColor = vec3(0.5 + pos.x * 0.2, 0.5 + pos.y * 0.2, 0.8);
+                    }
+                `,
+                fragmentShader: `
+                    uniform vec3 uColor;
+                    varying vec3 vColor;
+                    void main() {
+                        float dist = distance(gl_PointCoord, vec2(0.5));
+                        if (dist > 0.5) discard;
+                        gl_FragColor = vec4(uColor * vColor, 1.0 - (dist * 2.0));
+                    }
+                `,
+                transparent: true,
+                blending: THREE.AdditiveBlending,
+                depthWrite: false
+            });
+
+            particlesMesh = new THREE.Points(geometry, material);
+            scene.add(particlesMesh);
+
+            window.addEventListener('resize', () => {
+                camera.aspect = window.innerWidth / window.innerHeight;
+                camera.updateProjectionMatrix();
+                renderer.setSize(window.innerWidth, window.innerHeight);
+            });
+
+            let isDragging = false;
+            let prevMouse = { x: 0, y: 0 };
+            renderer.domElement.addEventListener('mousedown', (e) => {
+                isDragging = true;
+                prevMouse = { x: e.clientX, y: e.clientY };
+            });
+            window.addEventListener('mousemove', (e) => {
+                if (!isDragging || !particlesMesh) return;
+                const dx = e.clientX - prevMouse.x;
+                const dy = e.clientY - prevMouse.y;
+                particlesMesh.rotation.y += dx * 0.005;
+                particlesMesh.rotation.x += dy * 0.005;
+                prevMouse = { x: e.clientX, y: e.clientY };
+            });
+            window.addEventListener('mouseup', () => { isDragging = false; });
+        }
+
+        function triggerMorph(newIdx) {
+            if (!STATE.shapePositions || newIdx >= STATE.shapePositions.length) return;
+            if (newIdx === STATE.currentShapeIdx) return;
+
+            const targetArr = particlesMesh.geometry.getAttribute('targetPos').array;
+            const posAttr = particlesMesh.geometry.getAttribute('position');
+            posAttr.array.set(targetArr);
+            posAttr.needsUpdate = true;
+
+            const nextArr = STATE.shapePositions[newIdx];
+            particlesMesh.geometry.getAttribute('targetPos').array.set(nextArr);
+            particlesMesh.geometry.getAttribute('targetPos').needsUpdate = true;
+
+            STATE.currentShapeIdx = newIdx;
+            STATE.transitionProgress = 0;
+            if (material) material.uniforms.uProgress.value = 0;
+        }
+
+        function updateSceneGeometry() {
+            if (!particlesMesh || !STATE.shapePositions.length) return;
+
+            const posAttr = particlesMesh.geometry.getAttribute('position');
+            const targetAttr = particlesMesh.geometry.getAttribute('targetPos');
+
+            posAttr.array.set(STATE.shapePositions[0]);
+            targetAttr.array.set(STATE.shapePositions[0]);
+
+            posAttr.needsUpdate = true;
+            targetAttr.needsUpdate = true;
+
+            STATE.currentShapeIdx = 0;
+            STATE.transitionProgress = 1.0;
+            if (material) material.uniforms.uProgress.value = 1.0;
+        }
+
+        async function launchShow(selectedIndices) {
+            showScreen('screen-view');
+
+            if (particlesMesh) {
+                particlesMesh.rotation.x = 0;
+                particlesMesh.rotation.y = 0;
+            }
+            if (material) {
+                material.uniforms.uColor.value.setHSL(0.5, 0.8, 0.5);
+                material.uniforms.uExpansion.value = 1.0;
+                material.uniforms.uProgress.value = 1.0;
+            }
+
+            if (!handTrackingActive) {
+                try { initHandTracking(); } catch (e) { console.warn('Hand tracking not available:', e); }
+            }
+
+            const container = document.getElementById('objects-list');
+            container.innerHTML = '';
+            selectedIndices.forEach((presetIdx, i) => {
+                const s = DEFAULT_SHAPES[presetIdx];
+                const tag = document.createElement('span');
+                tag.className = 'object-tag';
+                const dot = document.createElement('span');
+                dot.className = 'dot';
+                dot.style.background = s.color || '#fff';
+                tag.appendChild(dot);
+                tag.appendChild(document.createTextNode(`${i + 1} 🖐 ${s.name}`));
+                container.appendChild(tag);
+            });
+
+            STATE.flying = true;
+        }
+
+        let handTrackingActive = false;
+        let handsInstance = null;
+        let cameraPipeInstance = null;
+
+        function initHandTracking() {
+            const video = document.getElementById('webcam');
+            if (!video) return;
+
+            handsInstance = new Hands({
+                locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`
+            });
+
+            handsInstance.setOptions({
+                maxNumHands: 1,
+                modelComplexity: 1,
+                minDetectionConfidence: 0.5,
+                minTrackingConfidence: 0.5,
+            });
+
+            handsInstance.onResults((results) => {
+                if (!particlesMesh) return;
+
+                if (results.multiHandLandmarks && results.multiHandLandmarks.length > 0) {
+                    const lm = results.multiHandLandmarks[0];
+
+                    const handX = (lm[9].x - 0.5) * 10;
+                    const handY = -(lm[9].y - 0.5) * 10;
+                    particlesMesh.rotation.y = handX * 0.5;
+                    particlesMesh.rotation.x = handY * 0.5;
+
+                    if (material) {
+                        material.uniforms.uColor.value.setHSL(lm[9].x, 0.8, 0.5);
+                    }
+
+                    const dx = lm[4].x - lm[8].x;
+                    const dy = lm[4].y - lm[8].y;
+                    const pinchDist = Math.sqrt(dx * dx + dy * dy);
+                    if (material) {
+                        material.uniforms.uExpansion.value += (1 + pinchDist * 5 - material.uniforms.uExpansion.value) * 0.1;
+                    }
+
+                    const isRaised = (tip, pip) => lm[tip].y < lm[pip].y;
+                    let raisedCount = 0;
+                    if (isRaised(8, 6)) raisedCount++;
+                    if (isRaised(12, 10)) raisedCount++;
+                    if (isRaised(16, 14)) raisedCount++;
+                    if (isRaised(20, 18)) raisedCount++;
+
+                    if (raisedCount > 0 && raisedCount <= STATE.shapePositions.length) {
+                        triggerMorph(raisedCount - 1);
+                    }
+                }
+            });
+
+            cameraPipeInstance = new Camera(video, {
+                onFrame: async () => {
+                    if (handsInstance) await handsInstance.send({ image: video });
+                },
+                width: 640,
+                height: 480,
+            });
+            cameraPipeInstance.start();
+            handTrackingActive = true;
+        }
+
+        function stopHandTracking() {
+            handTrackingActive = false;
+            if (cameraPipeInstance) {
+                try { cameraPipeInstance.stop(); } catch { }
+                cameraPipeInstance = null;
+            }
+            if (handsInstance) {
+                handsInstance.close();
+                handsInstance = null;
+            }
+        }
+
+        function animate() {
+            animFrameId = requestAnimationFrame(animate);
+
+            if (STATE.flying) {
+                if (STATE.transitionProgress < 1.0) {
+                    STATE.transitionProgress += 0.02;
+                    if (STATE.transitionProgress > 1.0) STATE.transitionProgress = 1.0;
+                    if (material) material.uniforms.uProgress.value = STATE.transitionProgress;
+                }
+                if (material) material.uniforms.uTime.value += 0.01;
+            }
+
+            renderer.render(scene, camera);
+        }
+
+        let currentMode = 'default';
+        let selectedPresets = new Set([0, 1, 2, 3]);
+
+        function setupModeToggle() {
+            const btns = document.querySelectorAll('#mode-toggle button');
+            btns.forEach(btn => {
+                btn.addEventListener('click', () => {
+                    btns.forEach(b => b.classList.remove('active'));
+                    btn.classList.add('active');
+                    currentMode = btn.dataset.mode;
+                    document.getElementById('mode-default').style.display = currentMode === 'default' ? 'block' : 'none';
+                    document.getElementById('mode-ai').style.display = currentMode === 'ai' ? 'block' : 'none';
+                });
+            });
+        }
+
+        function setupPresets() {
+            const cards = document.querySelectorAll('.preset-card');
+            cards.forEach(card => {
+                card.addEventListener('click', () => {
+                    const idx = parseInt(card.dataset.preset);
+                    if (selectedPresets.has(idx)) {
+                        if (selectedPresets.size <= 1) return;
+                        selectedPresets.delete(idx);
+                        card.classList.remove('selected');
+                    } else {
+                        if (selectedPresets.size >= 4) return;
+                        selectedPresets.add(idx);
+                        card.classList.add('selected');
+                    }
+                });
+            });
+        }
+
+        async function startGeneration() {
+            const errorEl = document.getElementById('setup-error');
+            errorEl.classList.remove('visible');
+
+            if (currentMode === 'default') {
+                const indices = [...selectedPresets].sort((a, b) => a - b);
+
+                showScreen('screen-loading');
+                const statusEl = document.getElementById('loading-status');
+                const progressFill = document.getElementById('progress-fill');
+
+                statusEl.textContent = 'Loading AI Models...';
+                progressFill.style.width = '30%';
+                await new Promise(r => setTimeout(r, 300));
+
+                progressFill.style.width = '60%';
+                statusEl.textContent = 'Generating 3D Particles...';
+                buildScene(indices);
+
+                progressFill.style.width = '100%';
+                statusEl.textContent = 'Show ready!';
+                await new Promise(r => setTimeout(r, 300));
+
+                updateSceneGeometry();
+                await launchShow(indices);
+            } else {
+                errorEl.textContent = 'AI Mode disabled to use precise 3D mathematical models.';
+                errorEl.classList.add('visible');
+            }
+        }
+
+        function init() {
+            setupModeToggle();
+            setupPresets();
+
+            document.getElementById('btn-generate').addEventListener('click', startGeneration);
+
+            document.getElementById('btn-back').addEventListener('click', () => {
+                stopHandTracking();
+                showScreen('screen-setup');
+                STATE.flying = false;
+            });
+
+            initThree();
+            animate();
+        }
+
+        document.addEventListener('DOMContentLoaded', init);
+    </script>
+</body>
+
+</html>
